@@ -93,6 +93,34 @@ mu_Color mu_color(int r, int g, int b, int a) {
   return res;
 }
 
+int mu_utf8_len(char c) {
+  if ((c & 0x80) == 0) { return 1; }
+  if ((c & 0xe0) == 0xc0) { return 2; }
+  if ((c & 0xf0) == 0xe0) { return 3; }
+  if ((c & 0xf8) == 0xf0) { return 4; }
+  return 0;
+}
+
+int mu_utf8_prev(char *buf, int i) {
+  while (i > 0 && (buf[--i] & 0xc0) == 0x80);
+  return i;
+}
+
+int mu_utf8_next(char *buf, int i, int len) {
+  if (i < len) {
+    int clen = mu_utf8_len(buf[i]);
+    if (clen > 0) { i += clen; }
+  }
+  return i;
+}
+
+int mu_utf8_boundary(const char *str, int n) {
+  while (n > 0 && (str[n] & 0xc0) == 0x80) {
+    n--;
+  }
+  return n;
+}
+
 
 static mu_Rect expand_rect(mu_Rect rect, int n) {
   return mu_rect(rect.x - n, rect.y - n, rect.w + n * 2, rect.h + n * 2);
@@ -414,9 +442,15 @@ void mu_input_keyup(mu_Context *ctx, int key) {
 
 void mu_input_text(mu_Context *ctx, const char *text) {
   int len = strlen(ctx->input_text);
-  int size = strlen(text) + 1;
-  expect(len + size <= (int) sizeof(ctx->input_text));
-  memcpy(ctx->input_text + len, text, size);
+  int textlen = strlen(text);
+  int maxbytes = (int) sizeof(ctx->input_text) - len - 1;
+  if (maxbytes <= 0) { return; }
+  if (textlen > maxbytes) {
+    textlen = mu_utf8_boundary(text, maxbytes);
+    if (textlen == 0) { return; }
+  }
+  memcpy(ctx->input_text + len, text, textlen);
+  ctx->input_text[len + textlen] = '\0';
 }
 
 
@@ -493,6 +527,7 @@ void mu_draw_text(mu_Context *ctx, mu_Font font, const char *str, int len,
   if (clipped == MU_CLIP_PART) { mu_set_clip(ctx, mu_get_clip_rect(ctx)); }
   /* add command */
   if (len < 0) { len = strlen(str); }
+  len = mu_utf8_boundary(str, len);
   cmd = mu_push_command(ctx, MU_COMMAND_TEXT, sizeof(mu_TextCommand) + len);
   memcpy(cmd->text.str, str, len);
   cmd->text.str[len] = '\0';
@@ -711,7 +746,11 @@ void mu_text(mu_Context *ctx, const char *text) {
     start = end = p;
     do {
       const char* word = p;
-      while (*p && *p != ' ' && *p != '\n') { p++; }
+      while (*p && *p != ' ' && *p != '\n') {
+        int clen = mu_utf8_len(*p);
+        if (clen < 1) { clen = 1; }
+        p += clen;
+      }
       w += ctx->text_width(font, word, p - word);
       if (w > r.w && end != start) { break; }
       w += ctx->text_width(font, p, 1);
@@ -780,10 +819,13 @@ int mu_textbox_raw(mu_Context *ctx, char *buf, int bufsz, mu_Id id, mu_Rect r,
     int len = strlen(buf);
     int n = mu_min(bufsz - len - 1, (int) strlen(ctx->input_text));
     if (n > 0) {
+      n = mu_utf8_boundary(ctx->input_text, n);
+      if (n > 0) {
       memcpy(buf + len, ctx->input_text, n);
       len += n;
       buf[len] = '\0';
       res |= MU_RES_CHANGE;
+      }
     }
     /* handle backspace */
     if (ctx->key_pressed & MU_KEY_BACKSPACE && len > 0) {

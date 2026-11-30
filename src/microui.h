@@ -29,6 +29,11 @@
 #define mu_max(a, b)            ((a) > (b) ? (a) : (b))
 #define mu_clamp(x, a, b)       mu_min(b, mu_max(a, x))
 
+int mu_utf8_len(char c);
+int mu_utf8_prev(char *buf, int i);
+int mu_utf8_next(char *buf, int i, int len);
+int mu_utf8_boundary(const char *str, int n);
+
 enum {
   MU_CLIP_PART = 1,
   MU_CLIP_ALL
