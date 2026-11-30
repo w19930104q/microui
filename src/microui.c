@@ -145,6 +145,7 @@ void mu_begin(mu_Context *ctx) {
   ctx->mouse_delta.x = ctx->mouse_pos.x - ctx->last_mouse_pos.x;
   ctx->mouse_delta.y = ctx->mouse_pos.y - ctx->last_mouse_pos.y;
   ctx->frame++;
+  ctx->hover = 0;
 }
 
 
@@ -231,6 +232,11 @@ mu_Id mu_get_id(mu_Context *ctx, const void *data, int size) {
   int idx = ctx->id_stack.idx;
   mu_Id res = (idx > 0) ? ctx->id_stack.items[idx - 1] : HASH_INITIAL;
   hash(&res, data, size);
+  if (ctx->container_stack.idx > 0) {
+    mu_Container *cnt = ctx->container_stack.items[ctx->container_stack.idx - 1];
+    hash(&res, &cnt->child_id_seq, sizeof(cnt->child_id_seq));
+    cnt->child_id_seq++;
+  }
   ctx->last_id = res;
   return res;
 }
@@ -1051,6 +1057,7 @@ static void push_container_body(
 
 static void begin_root_container(mu_Context *ctx, mu_Container *cnt) {
   push(ctx->container_stack, cnt);
+  cnt->child_id_seq = 0;
   /* push container to roots list and push head command */
   push(ctx->root_list, cnt);
   cnt->head = push_jump(ctx, NULL);
@@ -1197,6 +1204,7 @@ void mu_begin_panel_ex(mu_Context *ctx, const char *name, int opt) {
     ctx->draw_frame(ctx, cnt->rect, MU_COLOR_PANELBG);
   }
   push(ctx->container_stack, cnt);
+  cnt->child_id_seq = 0;
   push_container_body(ctx, cnt, cnt->rect, opt);
   mu_push_clip_rect(ctx, cnt->body);
 }

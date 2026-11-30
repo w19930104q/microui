@@ -155,6 +155,7 @@ typedef struct {
   mu_Vec2 scroll;
   int zindex;
   int open;
+  int child_id_seq;
 } mu_Container;
 
 typedef struct {
