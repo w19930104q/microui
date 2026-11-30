@@ -153,6 +153,7 @@ typedef struct {
   mu_Rect body;
   mu_Vec2 content_size;
   mu_Vec2 scroll;
+  int clip_stack_idx;
   int zindex;
   int open;
 } mu_Container;

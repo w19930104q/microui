@@ -262,6 +262,11 @@ mu_Rect mu_get_clip_rect(mu_Context *ctx) {
   return ctx->clip_stack.items[ctx->clip_stack.idx - 1];
 }
 
+static void mu_restore_clip_rect(mu_Context *ctx, int idx) {
+  while (ctx->clip_stack.idx > idx) {
+    mu_pop_clip_rect(ctx);
+  }
+}
 
 int mu_check_clip(mu_Context *ctx, mu_Rect r) {
   mu_Rect cr = mu_get_clip_rect(ctx);
@@ -1154,13 +1159,15 @@ int mu_begin_window_ex(mu_Context *ctx, const char *title, mu_Rect rect, int opt
     cnt->open = 0;
   }
 
+  cnt->clip_stack_idx = ctx->clip_stack.idx;
   mu_push_clip_rect(ctx, cnt->body);
   return MU_RES_ACTIVE;
 }
 
 
 void mu_end_window(mu_Context *ctx) {
-  mu_pop_clip_rect(ctx);
+  mu_Container *cnt = mu_get_current_container(ctx);
+  mu_restore_clip_rect(ctx, cnt->clip_stack_idx);
   end_root_container(ctx);
 }
 
@@ -1198,11 +1205,13 @@ void mu_begin_panel_ex(mu_Context *ctx, const char *name, int opt) {
   }
   push(ctx->container_stack, cnt);
   push_container_body(ctx, cnt, cnt->rect, opt);
+  cnt->clip_stack_idx = ctx->clip_stack.idx;
   mu_push_clip_rect(ctx, cnt->body);
 }
 
 
 void mu_end_panel(mu_Context *ctx) {
-  mu_pop_clip_rect(ctx);
+  mu_Container *cnt = mu_get_current_container(ctx);
+  mu_restore_clip_rect(ctx, cnt->clip_stack_idx);
   pop_container(ctx);
 }
