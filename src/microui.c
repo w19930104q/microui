@@ -602,6 +602,16 @@ mu_Rect mu_layout_next(mu_Context *ctx) {
     res.h = layout->size.y;
     if (res.w == 0) { res.w = style->size.x + style->padding * 2; }
     if (res.h == 0) { res.h = style->size.y + style->padding * 2; }
+
+    /* wrap to next row if a fixed-width item overflows the body width */
+    if (res.w > 0 && layout->position.x > layout->indent &&
+        layout->position.x + res.w > layout->body.w) {
+      layout->position.x = layout->indent;
+      layout->position.y = layout->next_row;
+      res.x = layout->position.x;
+      res.y = layout->position.y;
+    }
+
     if (res.w <  0) { res.w += layout->body.w - res.x + 1; }
     if (res.h <  0) { res.h += layout->body.h - res.y + 1; }
 
